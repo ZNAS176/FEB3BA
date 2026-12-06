@@ -69,7 +69,8 @@ function compute(G) {
         a.gp += 1; a.sec += p[2]; a.st += p[20];
         a.pts += p[3]; a.p1m += p[4]; a.p1a += p[5]; a.p2m += p[6]; a.p2a += p[7]; a.p3m += p[8]; a.p3a += p[9];
         a.orb += p[10]; a.drb += p[11]; a.ast += p[12]; a.stl += p[13]; a.tov += p[14]; a.blk += p[15]; a.pf += p[16]; a.val += p[18]; a.pm += p[19];
-        a.gmsc += p[3] + 0.4 * fgm - 0.7 * fga - 0.4 * (p[5] - p[4]) + 0.7 * p[10] + 0.3 * p[11] + p[13] + 0.7 * p[12] + 0.7 * p[15] - 0.4 * p[16] - p[14];
+        const gs = p[3] + 0.4 * fgm - 0.7 * fga - 0.4 * (p[5] - p[4]) + 0.7 * p[10] + 0.3 * p[11] + p[13] + 0.7 * p[12] + 0.7 * p[15] - 0.4 * p[16] - p[14];
+        a.gmsc += gs;
         a.usedP += fga + 0.44 * p[5] + p[14];
         a.usedDen += fr * used;
         a.astDen += fr * me.fgm - fgm;
@@ -78,7 +79,7 @@ function compute(G) {
         a.drbDen += fr * (me.drb + op.orb);
         a.stlDen += fr * op.poss;
         a.blkDen += fr * op.p2a;
-        a.log.push({ j, vs: k === 0 ? 'vs' : 'en', rival: sh(os.name), sec: p[2], pts: p[3], reb: p[10] + p[11], ast: p[12], val: p[18] });
+        a.log.push({ gid: g.i, home: k === 0, pf: p[16], gs, j, vs: k === 0 ? 'vs' : 'en', rival: sh(os.name), sec: p[2], pts: p[3], reb: p[10] + p[11], ast: p[12], val: p[18] });
       });
     });
   });
@@ -244,8 +245,17 @@ const GUIDE_PLAYER = [
   ['Filtro de minutos', 'Por defecto solo salen jugadores con 10 o más minutos por partido. Se puede cambiar a “Todos los minutos”.']
 ];
 
+const GUIDE_JG = [
+  ['Puntos fuertes y a mejorar', 'Cada jugador se compara con los jugadores de la liga que juegan 10 o más minutos por partido (y al menos 30 en total). Se destacan las métricas en las que está entre el 30% mejor o el 30% peor. Con pocos partidos es orientativo.'],
+  ['Perfil del jugador', 'Etiqueta orientativa (creador, interior reboteador, tirador, anotador) según asistencias, rebote, reparto de tiros y protagonismo.'],
+  ['Tiro por jugador', 'La FEB da la posición de cada tiro y el dorsal del tirador. Se agrupan en cerca del aro, media distancia y triples. La clasificación por zonas es aproximada.'],
+  ['Con él − sin él', 'Diferencia de puntos del equipo por 40 minutos con el jugador en pista menos sin él, a partir del jugada a jugada. Con pocos partidos es muy ruidosa.'],
+  ['Árbitros', 'Cada acta indica los árbitros del partido y cada falta lleva el tipo (personal, ofensiva, técnica, disruptiva, antideportiva, flagrante, descalificante). Las faltas no se atribuyen a un árbitro concreto del equipo arbitral, sino a los dos o tres que arbitraron ese partido; con pocos partidos por árbitro las diferencias pueden ser casualidad.'],
+  ['V−L', 'Faltas pitadas al equipo visitante menos las pitadas al local, por partido. Un valor positivo indica que pita más al visitante.']
+];
+
 /* ---------- vista ---------- */
-const S = { qSel: undefined, cmpA: VEN, cmpB: null, reT: VEN, paJ: null, shQ: 0, tab: 'eq', eqSort: 'anet', eqSel: null, juSort: 'val', juTeam: 'all', juMin: true, juSel: null, juLim: 25, paSel: null, blk: 'es', reG: null, liT: VEN, liF: 'todos', liJ: null, vsM: 'anet' };
+const S = { qSel: undefined, cmpA: VEN, cmpB: null, reT: VEN, paJ: null, shQ: 0, tab: 'eq', eqSort: 'anet', eqSel: null, juSort: 'val', juTeam: 'all', juMin: true, juSel: null, juLim: 25, paSel: null, blk: 'es', reG: null, liT: VEN, liF: 'todos', liJ: null, vsM: 'anet', pT: VEN, pK: null, pG: null, arSel: null, arSort: 'f', shPl: null, rePl: null };
 let DATA = null, C = null, SH = {};
 
 const chip = (act, val, label, on) => `<button type="button" class="chip" data-a="${act}" data-v="${esc(val)}" aria-pressed="${on}">${esc(label)}</button>`;
@@ -254,7 +264,7 @@ const wideCols = (c) => {
   let first = true;
   return c.replace(/(\d+)px/g, (m, n) => `minmax(${n}px,${(n / 44).toFixed(2)}fr)`).replace(/minmax\(0,1fr\)/, () => { if (!first) return 'minmax(0,1fr)'; first = false; return `minmax(0,${Math.max(1.5, w * 0.9).toFixed(2)}fr)`; });
 };
-const tbl = (cols, cells, cls) => `<div class="tr ${cls || ''}" style="--c:${cols};--cw:${wideCols(cols)}">${cells}</div>`;
+const tbl = (cols, cells, cls, attrs) => `<div class="tr ${cls || ''}" ${attrs || ''} style="--c:${cols};--cw:${wideCols(cols)}">${cells}</div>`;
 const cell = (v, cls) => `<span class="${cls || ''}">${esc(v)}</span>`;
 const tile = (l, v) => `<div class="tile"><b>${esc(v)}</b><i>${esc(l)}</i></div>`;
 const vdChip = (win) => `<span class="chipvd ${win ? '' : 'd'}">${win ? 'V' : 'D'}</span>`;
@@ -299,8 +309,8 @@ function teamDetail(t) {
     <div class="sec"><h3>Tendencia</h3><p>Diferencia neta en cada partido (por 100 posesiones). Azul: mejor que el rival; naranja: peor.</p>${trend}</div>
     <div class="sec"><h3>Cuatro factores</h3>${tbl('minmax(0,1fr) 64px 64px', cell('') + cell('Equipo', 'r') + cell('Rivales', 'r'), 'h')}
       ${fac('Acierto de tiro (eFG%)', t.efg, t.oefg, pct, true)}${fac('Pérdidas por posesión', t.tov, t.otov, pct, false)}${fac('Rebote ofensivo', t.orb, t.oorb, pct, true)}${fac('Tiros libres por tiro de campo', t.ftr, t.oftr, pct, true)}</div>
-    <div class="sec"><h3>Jugadores clave</h3>${tbl(cols, cell('') + cell('PTS', 'r') + cell('REB', 'r') + cell('AST', 'r') + cell('VAL', 'r'), 'h')}
-      ${top.map((p) => tbl(cols, cell(p.n, 'e') + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('')}</div>
+    <div class="sec"><h3>Jugadores clave</h3><p style="padding:0 0 4px"><button type="button" class="lk" data-a="goPlantilla" data-v="${esc(t.name)}">Ver plantilla completa →</button></p>${tbl(cols, cell('') + cell('PTS', 'r') + cell('REB', 'r') + cell('AST', 'r') + cell('VAL', 'r'), 'h')}
+      ${top.map((p) => tbl(cols, `<span class="e"><button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">${esc(p.n)}</button></span>` + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('')}</div>
     <div class="sec"><h3>Partidos</h3>${t.games.map((g) => `<div class="gl">${vdChip(g.win)}<span>J${g.j} · ${g.home ? 'vs' : 'en'} ${esc(g.rival)}</span><strong>${esc(g.score)}</strong></div>`).join('')}</div></div>`;
 }
 
@@ -339,7 +349,7 @@ function playerDetail(p) {
     ['Pérdidas%', pct(p.tovp)], ['Game Score', fmt(p.gmsc_g)], ['+/− por 40', sgn(p.pm40)], ['Titular', p.st + '/' + p.gp]
   ];
   const cols = 'minmax(0,1fr) 38px 32px 32px 32px 36px';
-  return `<div class="det"><div class="tiles">${tiles.map(([l, v]) => tile(l, v)).join('')}</div>
+  return `<div class="det"><p style="padding:0 0 6px"><button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">Ver ficha completa: puntos fuertes, tiro y árbitros →</button></p><div class="tiles">${tiles.map(([l, v]) => tile(l, v)).join('')}</div>
     <div class="sec"><h3>Partido a partido</h3>${tbl(cols, cell('') + cell('MIN', 'r') + cell('PT', 'r') + cell('RB', 'r') + cell('AS', 'r') + cell('VA', 'r'), 'h')}
     ${p.log.map((g) => tbl(cols, cell('J' + g.j + ' ' + g.vs + ' ' + g.rival, 'e') + cell(mmss(g.sec), 'r') + cell(g.pts, 'r b') + cell(g.reb, 'r') + cell(g.ast, 'r') + cell(g.val, 'r'))).join('')}</div></div>`;
 }
@@ -390,11 +400,18 @@ function shotSection(g) {
   const q = S.shQ, qs = [[0, 'Todos'], [1, '1º'], [2, '2º'], [3, '3º'], [4, '4º']];
   const chips = `<div class="chips" style="margin:0;padding:0" role="group" aria-label="Cuarto">${qs.map(([v, l]) => chip('shQ', v, l, v === q)).join('')}</div>`;
   const court = (t) => {
-    const sel = rows.filter((r) => r[0] === t && (q === 0 || r[2] === q));
-    const made = sel.filter((r) => r[5]).length, side = g.sides[t];
-    const who = (r) => { const p = side.pl.find((x) => String(x[1]) === String(r[1])); return (p ? '#' + r[1] + ' ' + norm(p[0]) : '#' + r[1]) + ' · ' + r[2] + 'º cuarto'; };
-    return `<div class="sec"><h3 style="font-size:15px">${esc(sh(side.name))}</h3>
-      <p>${made}/${sel.length} tiros de campo${sel.length ? ' · ' + pct(100 * made / sel.length) : ''}</p>${courtSvg(sel, 'Tiros de ' + sh(side.name), who)}</div>`;
+    const side = g.sides[t], base = rows.filter((r) => r[0] === t && (q === 0 || r[2] === q));
+    const pre = g.i + '|' + t + '|', selNo = S.shPl && S.shPl.startsWith(pre) ? S.shPl.slice(pre.length) : null;
+    const sel = selNo ? base.filter((r) => String(r[1]) === selNo) : base;
+    const made = sel.filter((r) => r[5]).length;
+    const nameOf = (no) => { const p = side.pl.find((x) => String(x[1]) === String(no)); return p ? '#' + no + ' ' + norm(p[0]) : '#' + no; };
+    const who = (r) => nameOf(r[1]) + ' · ' + r[2] + 'º cuarto';
+    const nos = [...new Set(base.map((r) => String(r[1])))].map((no) => { const rs = base.filter((r) => String(r[1]) === no); return { no, rs, z: zoneTally(rs) }; }).sort((x, y) => y.rs.length - x.rs.length);
+    const cols = 'minmax(0,1fr) 44px 40px 40px 40px 40px';
+    const z3 = (z) => (z.a ? z.m + '/' + z.a : '–');
+    const tb = nos.length ? tbl(cols, cell('Jugador') + cell('TC', 'r') + cell('%', 'r') + cell('Cerca', 'r') + cell('Media', 'r') + cell('3P', 'r'), 'h') + nos.map((x) => { const m = x.rs.filter((r) => r[5]).length; return tbl(cols, cell(nameOf(x.no), 'e w') + cell(m + '/' + x.rs.length, 'r b') + cell(pct(100 * m / x.rs.length).replace(',0%', '%'), 'r') + cell(z3(x.z[0]), 'r') + cell(z3(x.z[1]), 'r') + cell(z3(x.z[2]), 'r'), 'clk' + (selNo === x.no ? ' on' : ''), `data-a="shPl" data-v="${pre}${x.no}" role="button" tabindex="0" aria-pressed="${selNo === x.no}"`); }).join('') : '';
+    return `<div class="sec"><h3 style="font-size:15px">${esc(sh(side.name))}${selNo ? ' · ' + esc(nameOf(selNo)) : ''}</h3>
+      <p>${made}/${sel.length} tiros de campo${sel.length ? ' · ' + pct(100 * made / sel.length) : ''}${selNo ? ' · toca de nuevo al jugador para ver todo el equipo' : ' · toca un jugador para ver solo sus tiros'}</p>${courtSvg(sel, 'Tiros de ' + (selNo ? nameOf(selNo) : sh(side.name)), who)}${tb}</div>`;
   };
   return `<div class="sec wide">${head}<p>● anotado · ✕ fallado. Todos los tiros se dibujan hacia el mismo aro; la línea de triple es la de la pista FIBA.</p>${chips}<div class="courts">${court(0)}${court(1)}</div></div>`;
 }
@@ -419,9 +436,10 @@ function gameDetail(g) {
   ].join('');
   const pc = 'minmax(0,1fr) 38px 30px 30px 30px 34px 34px';
   const box = (s) => `<div class="sec"><h3>${esc(sh(s.name))}</h3>${tbl(pc, cell('') + ['MIN', 'PT', 'RB', 'AS', 'VA', '+/-'].map((x) => cell(x, 'r')).join(''), 'h')}
-    ${s.pl.slice().sort((x, y) => y[3] - x[3] || y[2] - x[2]).map((p) => tbl(pc, cell(norm(p[0]), 'e') + cell(mmss(p[2]), 'r') + cell(p[3], 'r b') + cell(p[10] + p[11], 'r') + cell(p[12], 'r') + cell(p[18], 'r') + cell(p[19] > 0 ? '+' + p[19] : p[19], 'r'))).join('')}</div>`;
+    ${s.pl.slice().sort((x, y) => y[3] - x[3] || y[2] - x[2]).map((p) => tbl(pc, `<span class="e">${C.P[s.name + '|' + norm(p[0])] ? `<button type="button" class="lk" data-a="goPl" data-v="${esc(s.name + '|' + norm(p[0]))}">${esc(norm(p[0]))}</button>` : esc(norm(p[0]))}</span>` + cell(mmss(p[2]), 'r') + cell(p[3], 'r b') + cell(p[10] + p[11], 'r') + cell(p[12], 'r') + cell(p[18], 'r') + cell(p[19] > 0 ? '+' + p[19] : p[19], 'r'))).join('')}</div>`;
+  const refsLine = g.refs && g.refs.length ? `<div class="sec wide"><h3>Árbitros</h3><p>${g.refs.map((n) => `<button type="button" class="lk" data-a="goRef" data-v="${esc(n)}">${esc(n)}</button>`).join(' · ')}${g.fa ? ` · Faltas ${g.fa.fouls[0]}–${g.fa.fouls[1]}${g.fa.tec[0] + g.fa.tec[1] ? ' · técnicas ' + (g.fa.tec[0] + g.fa.tec[1]) : ''}${g.fa.gr[0] + g.fa.gr[1] ? ' · graves ' + (g.fa.gr[0] + g.fa.gr[1]) : ''}` : ''}</p></div>` : '';
   return `<div class="det g2" style="padding-top:10px">
-    <div class="sec">${tbl(qc, cell('Cuartos') + cell('1', 'r') + cell('2', 'r') + cell('3', 'r') + cell('4', 'r') + cell(ot ? 'Pr.' : '', 'r'), 'h')}
+    ${refsLine}<div class="sec">${tbl(qc, cell('Cuartos') + cell('1', 'r') + cell('2', 'r') + cell('3', 'r') + cell('4', 'r') + cell(ot ? 'Pr.' : '', 'r'), 'h')}
     ${tbl(qc, cell(sh(hh.name), 'e') + qs(0).map((x) => cell(x, 'r')).join(''))}${tbl(qc, cell(sh(aa.name), 'e') + qs(1).map((x) => cell(x, 'r')).join(''))}</div>
     <div class="sec"><h3>Claves del partido</h3>${tbl('64px minmax(0,1fr) 64px', cell(sh(hh.name)) + cell('') + cell(sh(aa.name), 'r'), 'h')}${keys}</div>
     ${shotSection(g)}${box(hh)}${box(aa)}<a class="wide" href="https://baloncestoenvivo.feb.es/partido/${g.i}" style="font-size:14px;font-weight:600">Acta completa en la FEB</a></div>`;
@@ -557,6 +575,15 @@ function zonesFor(t, only) {
   return { own, opp, lg, rowsOwn, rowsOpp, n };
 }
 
+function playerShots(t, Z) {
+  const ps = Object.values(C.P).filter((p) => p.teamFull === t.name && p.sh).map((p) => { const rs = p.sh.filter((r) => S.reG == null || r[6] === S.reG); return { p, rs, z: zoneTally(rs) }; }).filter((x) => x.rs.length).sort((x, y) => y.rs.length - x.rs.length).slice(0, 10);
+  if (!ps.length) return '';
+  const cols = 'minmax(0,1fr) 46px 40px 44px 44px 44px', z3 = (z) => (z.a ? z.m + '/' + z.a : '–');
+  return `<div class="sec pshots"><h4>Tiro por jugador</h4>${tbl(cols, cell('Jugador') + cell('TC', 'r') + cell('%', 'r') + cell('Cerca', 'r') + cell('Media', 'r') + cell('3P', 'r'), 'h')}
+    ${ps.map((x) => { const m = x.rs.filter((r) => r[5]).length; return tbl(cols, cell(x.p.n, 'e w') + cell(m + '/' + x.rs.length, 'r b') + cell(pct(100 * m / x.rs.length).replace(',0%', '%'), 'r') + cell(z3(x.z[0]), 'r') + cell(z3(x.z[1]), 'r') + cell(z3(x.z[2]), 'r'), 'clk' + (S.rePl === x.p.key ? ' on' : ''), `data-a="rePl" data-v="${esc(x.p.key)}" role="button" tabindex="0" aria-pressed="${S.rePl === x.p.key}"`); }).join('')}
+    <p class="hint noprint">Toca un jugador para ver solo sus tiros en el gráfico. TC: tiros de campo anotados/intentados.</p></div>`;
+}
+
 function viewRe() {
   const N = Object.keys(C.T).length;
   const teams = Object.values(C.T).sort((a, b) => (a.name === VEN ? -1 : b.name === VEN ? 1 : a.short.localeCompare(b.short, 'es')));
@@ -617,13 +644,16 @@ function viewRe() {
   const Z = zonesFor(t, S.reG);
   const gsel = tg.length > 1 ? `<div class="cmp-pick noprint" style="grid-template-columns:minmax(0,1fr)"><label><span class="lbl">Partidos</span><select data-a="reG" aria-label="Partidos del informe de tiro"><option value="all" ${S.reG == null ? 'selected' : ''}>Todos los partidos (acumulado)</option>${tg.map((g) => { const k = g.sides.findIndex((x) => x.name === t.name), o = g.sides[1 - k]; return `<option value="${g.i}" ${S.reG === g.i ? 'selected' : ''}>J${g.j} · ${k === 0 ? 'vs' : 'en'} ${esc(sh(o.name))} (${g.sides[k].pts}–${o.pts})</option>`; }).join('')}</select></label></div>` : '';
   const gone = S.reG != null ? (() => { const g = tg.find((x) => x.i === S.reG), k = g.sides.findIndex((x) => x.name === t.name); return `partido de la J${g.j} ${k === 0 ? 'contra' : 'en'} ${sh(g.sides[1 - k].name)}`; })() : null;
+  const rePlSel = S.rePl && C.P[S.rePl] && C.P[S.rePl].teamFull === t.name ? C.P[S.rePl] : null;
+  const rePlRows = rePlSel ? rePlSel.sh.filter((r) => S.reG == null || r[6] === S.reG) : [];
   if (Z.n) {
     const tot = (a) => a.reduce((x, y) => x + y.a, 0);
     const zc = 'minmax(0,1fr) 50px 54px 50px';
     const zt = (arr, title) => `<div><h4>${title}</h4>` + tbl(zc, cell('Zona') + cell('Tiros', 'r') + cell('Acierto', 'r') + cell('Liga', 'r'), 'h') + arr.map((z, k) => tbl(zc, cell(ZN[k], 'e') + cell(pct(100 * z.a / tot(arr)), 'r') + cell(z.a ? pct(100 * z.m / z.a) : '—', 'r b') + cell(pct(100 * Z.lg[k].m / Z.lg[k].a), 'r'))).join('') + '</div>';
     tiro = `<p>Reparto de los tiros de campo por zonas y acierto en cada una, frente a la media de la liga (clasificación aproximada a partir de la posición del tiro). ${gone ? 'Datos del ' + esc(gone) + '.' : 'Datos de ' + Z.n + (Z.n === 1 ? ' partido' : ' partidos') + ' (acumulado).'}</p>${gsel}
       <div class="shotcols">${zt(Z.own, 'Sus tiros')}${zt(Z.opp, 'Tiros que permite')}</div>
-      <div class="courts"><div class="sec"><h3 style="font-size:15px">Sus tiros</h3>${courtSvg(Z.rowsOwn, 'Tiros de ' + t.short)}</div><div class="sec"><h3 style="font-size:15px">Rivales</h3>${courtSvg(Z.rowsOpp, 'Tiros que permite ' + t.short)}</div></div><p class="rk">● anotado · ✕ fallado. Todos los tiros se dibujan hacia el mismo aro.</p>`;
+      ${playerShots(t, Z)}
+      <div class="courts"><div class="sec"><h3 style="font-size:15px">${rePlSel ? esc(rePlSel.n) : 'Sus tiros'}</h3>${courtSvg(rePlSel ? rePlRows : Z.rowsOwn, 'Tiros de ' + (rePlSel ? rePlSel.n : t.short), (r) => { const gg = C.games.find((x) => x.i === r[6]); return gg ? 'J' + gg.j + ' · ' + r[2] + 'º cuarto' : ''; })}</div><div class="sec"><h3 style="font-size:15px">Rivales</h3>${courtSvg(Z.rowsOpp, 'Tiros que permite ' + t.short)}</div></div><p class="rk">● anotado · ✕ fallado. Todos los tiros se dibujan hacia el mismo aro.</p>`;
   }
 
   // claves
@@ -702,7 +732,7 @@ function viewCmp() {
   const topOf = (t) => Object.values(C.P).filter((p) => p.teamFull === t.name).sort((a, b) => b.val_g - a.val_g).slice(0, 5);
   const pcols = 'minmax(0,1fr) 38px 32px 32px 38px';
   const plist = (t) => `<h4>${esc(t.short)}</h4>` + tbl(pcols, cell('') + ['PTS', 'REB', 'AST', 'VAL'].map((x) => cell(x, 'r')).join(''), 'h') +
-    topOf(t).map((p) => tbl(pcols, cell(p.n, 'e') + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('');
+    topOf(t).map((p) => tbl(pcols, cell(p.n, 'e w') + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('');
 
   // tiro por zonas
   const ZA = zonesFor(A), ZB = zonesFor(B);
@@ -735,7 +765,7 @@ function viewGuide() {
     <p>Todo se calcula a partir de las actas finales de la FEB de cada partido terminado del grupo B-A: ${C.games.length} partidos hasta la jornada ${lastJ}, con ${Object.keys(C.P).length} jugadores de ${Object.keys(C.T).length} equipos. Los partidos en juego no cuentan.</p>
     <p>Los datos se actualizan solos cada día; al terminar cada jornada aparecen en la app. Última actualización: ${esc(updatedLabel())}.</p>
     <p>Con pocos partidos las cifras se mueven mucho. Los porcentajes de tiro solo entran en la clasificación si hay un mínimo de intentos.</p></div>
-    <div class="gs"><h2>Equipos</h2>${list(GUIDE_TEAM)}</div><div class="gs"><h2>Jugadores</h2>${list(GUIDE_PLAYER)}</div>
+    <div class="gs"><h2>Equipos</h2>${list(GUIDE_TEAM)}</div><div class="gs"><h2>Jugadores</h2>${list(GUIDE_PLAYER)}</div><div class="gs"><h2>Bloque Jugadores y árbitros</h2>${list(GUIDE_JG)}</div>
     <a href="https://baloncestoenvivo.feb.es" style="font-size:14px;font-weight:600">Fuente: baloncestoenvivo.feb.es</a>`;
 }
 
@@ -815,6 +845,7 @@ function viewLh() {
   const now = Date.now();
   const played = all.filter((m) => m.g), next = all.find((m) => !m.g && m.t + GAMEMS > now), last = played[played.length - 1];
   let h = teamPicker();
+  h += `<p class="hint"><button type="button" class="lk" data-a="goPlantilla" data-v="${esc(team)}">Plantilla y fichas de jugadores</button> · <button type="button" class="lk" data-a="goTeamRe" data-v="${esc(team)}">Informe del equipo</button></p>`;
   h += `<div class="tiles" style="padding-top:0">${tile('Puesto', me ? me.pos + 'º' : '—')}${tile('V–D', me ? me.w + '–' + me.l : '—')}${tile('Pts a favor', me && me.pj ? fmt(me.pf / me.pj) : '—')}${tile('Pts en contra', me && me.pj ? fmt(me.pc / me.pj) : '—')}</div>`;
   h += '<div class="rgrid">';
   if (next) {
@@ -902,21 +933,21 @@ function viewLv() {
       <p class="hint">${sel.hi ? 'Más es mejor.' : 'Menos es mejor.'} ${sel.neutral ? 'Esta métrica describe un estilo de juego, no calidad.' : ''}</p></section></div>`;
 }
 
-const TABS_ES = [['eq', 'Equipos'], ['ju', 'Jugadores'], ['qu', 'Cuartos'], ['pa', 'Partidos'], ['re', 'Informe'], ['cm', 'Comparar'], ['gu', 'Guía']];
+const TABS_ES = [['eq', 'Equipos'], ['ju', 'Ranking'], ['qu', 'Cuartos'], ['pa', 'Partidos'], ['re', 'Informe'], ['cm', 'Comparar'], ['gu', 'Guía']];
 const TABS_LI = [['lh', 'Mi equipo'], ['lc', 'Calendario'], ['lr', 'Resultados'], ['lt', 'Clasificación'], ['lv', 'Vs liga']];
-const BLOCKS = [['es', 'Estadística'], ['li', 'Liga']];
+const BLOCKS = [['es', 'Estadística'], ['jg', 'Jugadores'], ['li', 'Liga']];
 function render() {
-  const TABS = S.blk === 'li' ? TABS_LI : TABS_ES;
+  const TABS = S.blk === 'li' ? TABS_LI : S.blk === 'jg' ? TABS_JG : TABS_ES;
   if (!TABS.some(([id]) => id === S.tab)) S.tab = TABS[0][0];
   document.getElementById('blk').innerHTML = BLOCKS.map(([id, l]) => `<button type="button" data-a="blk" data-v="${id}" ${S.blk === id ? 'aria-current="true"' : ''}>${l}</button>`).join('');
-  document.querySelector('.hero .t1').textContent = S.blk === 'li' ? 'Seguimiento de la liga' : 'Estadísticas';
+  document.querySelector('.hero .t1').textContent = S.blk === 'li' ? 'Seguimiento de la liga' : S.blk === 'jg' ? 'Jugadores y árbitros' : 'Estadísticas';
   document.getElementById('tabs').innerHTML = TABS.map(([id, l]) => `<button type="button" data-a="tab" data-v="${id}" ${S.tab === id ? 'aria-current="page"' : ''}>${l}</button>`).join('');
   const lastJ = C.games.reduce((m, g) => Math.max(m, g.j), 0);
   const lastD = C.games.reduce((m, g) => (g.d > m ? g.d : m), '').split('-');
   document.getElementById('head-right').textContent = 'J' + lastJ + ' · ' + parseInt(lastD[2], 10) + ' ' + MES[parseInt(lastD[1], 10) - 1];
   const nv = document.getElementById('tabs'), cur = nv.querySelector('[aria-current]');
   if (cur && nv.scrollWidth > nv.clientWidth + 2) nv.scrollLeft = cur.offsetLeft - 24;
-  const v = { eq: viewEq, ju: viewJu, qu: viewQ, pa: viewPa, re: viewRe, cm: viewCmp, gu: viewGuide, lh: viewLh, lc: viewLc, lr: viewLr, lt: viewLt, lv: viewLv }[S.tab];
+  const v = { eq: viewEq, ju: viewJu, qu: viewQ, pa: viewPa, re: viewRe, cm: viewCmp, gu: viewGuide, lh: viewLh, lc: viewLc, lr: viewLr, lt: viewLt, lv: viewLv, jp: viewJp, jf: viewJf, ja: viewJa }[S.tab];
   document.getElementById('view').innerHTML = v();
 }
 
@@ -924,6 +955,7 @@ document.addEventListener('change', (e) => {
   const el = e.target.closest('select[data-a]');
   if (!el || !C) return;
   if (el.dataset.a === 'cmpA') { S.cmpA = el.value; if (S.cmpB === S.cmpA) S.cmpB = null; }
+  else if (jugChange(el)) { /* bloque Jugadores */ }
   else if (el.dataset.a === 'reG') S.reG = el.value === 'all' ? null : Number(el.value);
   else if (el.dataset.a === 'liT') S.liT = el.value;
   else if (el.dataset.a === 'vsM') S.vsM = el.value;
@@ -939,8 +971,10 @@ document.addEventListener('click', (e) => {
   if (a === 'print') { window.print(); return; }
   if (a === 'cmpSwap') { const x = S.cmpA; S.cmpA = S.cmpB; S.cmpB = x; render(); return; }
   if (el.tagName === 'SELECT') return;
+  const jg = jugClick(a, v);
+  if (jg) { render(); if (jg === 'top') window.scrollTo(0, 0); else window.scrollTo(0, y); return; }
   if (a === 'tab') { S.tab = v; window.scrollTo(0, 0); }
-  else if (a === 'blk') { S.blk = v; S.tab = v === 'li' ? 'lh' : 'eq'; window.scrollTo(0, 0); }
+  else if (a === 'blk') { S.blk = v; S.tab = v === 'li' ? 'lh' : v === 'jg' ? 'jp' : 'eq'; window.scrollTo(0, 0); }
   else if (a === 'goGame') { const g = C.games.find((x) => x.i === Number(v)); if (g) { S.blk = 'es'; S.tab = 'pa'; S.paJ = g.j; S.paSel = g.i; } window.scrollTo(0, 0); }
   else if (a === 'liF') S.liF = v;
   else if (a === 'liJ') S.liJ = Number(v);
@@ -963,7 +997,7 @@ document.addEventListener('click', (e) => {
 fetch('data.json', { cache: 'no-cache' }).then((r) => r.json()).then((d) => fetch('pbp.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} }))
   .then((pb) => fetch('shots.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} }))
-    .then((sj) => fetch('calendario.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((cj) => { CAL = cj; SH = sj.games || {}; DATA = d; C = compute(d.games); addPbp(C, pb); render(); })))).catch(() => {
+    .then((sj) => fetch('calendario.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((cj) => fetch('faltas.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} })).then((fj) => { CAL = cj; SH = sj.games || {}; DATA = d; C = compute(d.games); addPbp(C, pb); addShots(C); addFaltas(C, fj); render(); }))))).catch(() => {
   document.getElementById('view').innerHTML = '<p class="empty">No se han podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.</p>';
 });
 

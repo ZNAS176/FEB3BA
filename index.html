@@ -235,8 +235,24 @@ main{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:flex;fle
 .vsr .nm2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vsr .bw{display:block;height:10px;background:var(--tile);border-radius:5px;overflow:hidden}.vsr .bw i{display:block;height:100%;background:var(--navy);border-radius:5px}
 .vsr.on .bw i{background:var(--red)}
-@media (min-width:1000px) and (min-height:560px){.blk{padding:0 18px 4px}}
+@media (min-width:1000px) and (min-height:560px){.blk{padding:0 14px 6px;gap:4px}.blk button{font-size:12px;letter-spacing:0;min-height:34px;padding:0 4px}}
 @media print{.blk{display:none}}
+
+.lk{background:none;border:0;padding:0;margin:0;font:inherit;font-weight:700;color:var(--navy);text-decoration:underline;text-underline-offset:2px;cursor:pointer;text-align:left}
+.e .lk,.nm .lk{display:inline;white-space:normal}
+.tr.clk{cursor:pointer}.tr.clk:hover{background:var(--tile)}.tr.on{background:var(--ven);border-radius:6px}
+.role{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;background:var(--tile);color:var(--mut);border-radius:999px;padding:2px 8px;margin-left:6px;white-space:nowrap}
+.sub.up{color:var(--navy);white-space:normal}.sub.dn{color:#B25A00;white-space:normal}
+.warn{background:#FFF3E0;border-left:4px solid var(--org);padding:8px 10px;border-radius:6px;font-size:13px}
+.al{margin:4px 0 0;padding-left:18px}.al li{margin:4px 0;font-size:14px;line-height:1.35}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) 52px 86px;align-items:center;gap:8px;padding:4px 0;font-size:13px}
+.prow b{text-align:right}.pbar{display:block;height:9px;background:var(--tile);border-radius:5px;overflow:hidden}
+.pbar i{display:block;height:100%;background:#8A94A0;border-radius:5px}.pbar i.g{background:var(--navy)}.pbar i.b{background:var(--org)}
+.courts.one{grid-template-columns:minmax(0,1fr)}.courts.one .court{max-width:420px;margin:0 auto}
+.refs{font-size:12px;white-space:normal;line-height:1.25}.refs .lk{font-weight:600}
+.tiles.t3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.tiles.t3 .tile{min-width:0}.e.dim{color:var(--mut)}.tr .e.w{white-space:normal;overflow:visible;text-overflow:clip;line-height:1.2}
+.pshots{margin-top:6px}.pshots h4{margin:0 0 4px}
+@media print{.pshots .tr{font-size:10px;min-height:0;padding-top:0;padding-bottom:0;line-height:1.25}.pshots .tr span{padding-top:1px;padding-bottom:1px}.shotpage .court{max-width:68%;margin:0 auto}.noprint{display:none!important}}
 </style>
 </head>
 <body>
@@ -250,5 +266,6 @@ main{padding:14px 16px calc(24px + env(safe-area-inset-bottom));display:flex;fle
 <main id="view"><p class="empty">Cargando datos…</p></main>
 </div>
 <script src="app.js"></script>
+<script src="jug.js"></script>
 </body>
 </html>

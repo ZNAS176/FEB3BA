@@ -48,7 +48,7 @@ jobs:
       - name: Preparar sitio
         run: |
           mkdir _site
-          cp -r index.html app.js sw.js manifest.webmanifest data.json calendario.json icons _site/
+          cp -r index.html app.js jug.js sw.js manifest.webmanifest data.json calendario.json icons _site/
           [ -f pbp.json ] && cp pbp.json _site/ || true
           [ -f shots.json ] && cp shots.json _site/ || true
           [ -f faltas.json ] && cp faltas.json _site/ || true
