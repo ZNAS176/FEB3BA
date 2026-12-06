@@ -29,7 +29,7 @@ function addShots(C) {
 
 // Árbitros y faltas
 function addFaltas(C, FJ) {
-  C.refs = {}; C.ev = []; C.faN = 0;
+  C.refs = {}; C.ev = []; C.faN = 0; C._tb = null; C.pairs = {};
   Object.values(C.P).forEach((p) => { p.fl = new Map(); p.fo = 0; p.dr = 0; p.tec = 0; p.gr = 0; p.ofe = 0; });
   const gm = new Map(C.games.map((g) => [g.i, g]));
   Object.entries((FJ && FJ.games) || {}).forEach(([id, fg]) => {
@@ -56,22 +56,54 @@ function addFaltas(C, FJ) {
       }
       if (drawn && kind !== 'T') { const o = C.P[g.sides[1 - team].name + '|' + norm(drawn)]; if (o) o.dr += 1; }
     });
+    if (g.refs.length >= 2) { const pk = g.refs.slice().sort().join(' + '); (C.pairs[pk] || (C.pairs[pk] = { name: pk, refs: g.refs.slice().sort(), g: [] })).g.push(g); }
     g.refs.forEach((rn) => { (C.refs[rn] || (C.refs[rn] = { name: rn, g: [] })).g.push(g); });
   });
   const gms = C.games.filter((g) => g.fa), n = gms.length || 1, sum = (f) => gms.reduce((s, g) => s + f(g), 0);
   C.rlg = { n: gms.length, f: sum((g) => g.fa.fouls[0] + g.fa.fouls[1]) / n, hv: sum((g) => g.fa.fouls[1] - g.fa.fouls[0]) / n, ft: sum((g) => g.fa.ft[0] + g.fa.ft[1]) / n, tec: sum((g) => g.fa.tec[0] + g.fa.tec[1]) / n, gr: sum((g) => g.fa.gr[0] + g.fa.gr[1]) / n };
+  Object.values(C.pairs).forEach((P) => {
+    const k = P.g.length, s = (f) => P.g.reduce((x, g) => x + f(g), 0);
+    P.n = k; P.f = s((g) => g.fa.fouls[0] + g.fa.fouls[1]) / k; P.hv = s((g) => g.fa.fouls[1] - g.fa.fouls[0]) / k; P.ft = s((g) => g.fa.ft[0] + g.fa.ft[1]) / k;
+    P.tecN = s((g) => g.fa.tec[0] + g.fa.tec[1]); P.grN = s((g) => g.fa.gr[0] + g.fa.gr[1]);
+  });
   Object.values(C.refs).forEach((R) => {
     const k = R.g.length, s = (f) => R.g.reduce((x, g) => x + f(g), 0);
     R.n = k; R.f = s((g) => g.fa.fouls[0] + g.fa.fouls[1]) / k; R.hv = s((g) => g.fa.fouls[1] - g.fa.fouls[0]) / k;
     R.ft = s((g) => g.fa.ft[0] + g.fa.ft[1]) / k; R.tecN = s((g) => g.fa.tec[0] + g.fa.tec[1]); R.grN = s((g) => g.fa.gr[0] + g.fa.gr[1]);
     R.tec = R.tecN / k; R.gr = R.grN / k;
     R.pl = {};
+    adjust(R, R.g);
     R.g.forEach((g) => [0, 1].forEach((t) => g.sides[t].pl.forEach((pp) => {
       if (!pp[2]) return;
       const key = g.sides[t].name + '|' + norm(pp[0]), o = R.pl[key] || (R.pl[key] = { g: 0, f: 0 });
       o.g += 1; o.f += g.fa.byP.get(key) || 0;
     })));
   });
+  Object.values(C.pairs).forEach((P) => adjust(P, P.g));
+}
+
+// Ajuste por equipo: compara los partidos del árbitro (o pareja) con lo que esos mismos equipos sufren en el resto de partidos
+function teamBase() {
+  const T = {};
+  C.games.filter((g) => g.fa).forEach((g) => [0, 1].forEach((t) => {
+    const o = T[g.sides[t].name] || (T[g.sides[t].name] = { n: 0, f: 0, ft: 0, tec: 0 });
+    o.n += 1; o.f += g.fa.fouls[t]; o.ft += g.fa.ft[t]; o.tec += g.fa.tec[t] + g.fa.gr[t];
+  }));
+  return T;
+}
+function adjust(R, gs) {
+  const T = C._tb || (C._tb = teamBase()), set = new Set(gs.map((g) => g.i)), L = C.rlg;
+  let ef = 0, eft = 0, k = 0;
+  gs.forEach((g) => [0, 1].forEach((t) => {
+    const o = T[g.sides[t].name], mine = gs.filter((x) => x.sides[0].name === g.sides[t].name || x.sides[1].name === g.sides[t].name);
+    let n = o.n, f = o.f, ft = o.ft;
+    mine.forEach((x) => { const s = x.sides[0].name === g.sides[t].name ? 0 : 1; n -= 1; f -= x.fa.fouls[s]; ft -= x.fa.ft[s]; });
+    if (n < 2) { f = L.f / 2; ft = L.ft / 2; n = 1; }
+    ef += f / n; eft += ft / n; k += 0;
+  }));
+  const m = gs.length || 1;
+  R.af = gs.reduce((x, g) => x + g.fa.fouls[0] + g.fa.fouls[1], 0) / m - ef / m;
+  R.aft = gs.reduce((x, g) => x + g.fa.ft[0] + g.fa.ft[1], 0) / m - eft / m;
 }
 
 /* ---------- percentiles y perfil ---------- */
@@ -255,17 +287,30 @@ function faltasPlayer(p) {
 function viewJa() {
   if (!C.faN) return '<p class="empty">Los datos de árbitros y faltas aparecerán tras la próxima actualización automática.</p>';
   const L = C.rlg, all = Object.values(C.refs);
-  const sorts = { f: ['Faltas por partido', (r) => r.f], hv: ['Visitante − local', (r) => r.hv], ft: ['Libres por partido', (r) => r.ft], tec: ['Técnicas y graves', (r) => r.tec + r.gr], n: ['Partidos', (r) => r.n] };
+  const sorts = { f: ['Faltas por partido', (r) => r.f], af: ['Faltas ajustadas', (r) => r.af], hv: ['Visitante − local', (r) => r.hv], ft: ['Libres por partido', (r) => r.ft], tec: ['Técnicas y graves', (r) => r.tec + r.gr], n: ['Partidos', (r) => r.n] };
   const so = sorts[S.arSort] ? S.arSort : 'f';
   const list = all.slice().sort((a, b) => sorts[so][1](b) - sorts[so][1](a) || b.n - a.n);
-  const cols = 'minmax(0,1fr) 28px 44px 44px 40px 36px';
-  let h = `<p class="hint">Qué pitan los árbitros del grupo: faltas y libres por partido (suma de los dos equipos), a quién pitan más (visitante menos local), y técnicas y faltas graves. ${L.n} partidos analizados. La media de la liga: ${fmt(L.f)} faltas, ${fmt(L.ft)} libres, ${sgn(L.hv)} visitante−local y ${fmt(L.tec + L.gr)} técnicas o graves por partido.</p>`;
+  const cols = 'minmax(0,1fr) 28px 44px 44px 44px 40px 36px';
+  if (S.arView === 'par') return viewPar();
+  let h = `<div class="chips" role="group" aria-label="Vista">${chip('arView', 'ref', 'Árbitros', true)}${chip('arView', 'par', 'Parejas', false)}</div><p class="hint">Qué pitan los árbitros del grupo: faltas y libres por partido (suma de los dos equipos), a quién pitan más (visitante menos local), y técnicas y faltas graves. ${L.n} partidos analizados. La media de la liga: ${fmt(L.f)} faltas, ${fmt(L.ft)} libres, ${sgn(L.hv)} visitante−local y ${fmt(L.tec + L.gr)} técnicas o graves por partido.</p>`;
   h += `<div class="chips" role="group" aria-label="Ordenar árbitros">${Object.entries(sorts).map(([id, [l]]) => chip('arSort', id, l, id === so)).join('')}</div><div class="rgrid">`;
-  h += `<section class="box"><h3>Árbitros</h3>${tbl(cols, cell('') + cell('PJ', 'r') + cell('Falt.', 'r') + cell('V−L', 'r') + cell('Lib.', 'r') + cell('T/G', 'r'), 'h')}
-    ${list.map((r) => tbl(cols, `<span class="e w${r.n < 3 ? ' dim' : ''}" title="${esc(r.name)}">${esc(refShort(r.name))}</span>` + cell(r.n, 'r') + cell(fmt(r.f), 'r b') + cell(sgn(r.hv), 'r') + cell(fmt(r.ft), 'r') + cell(r.tecN + r.grN, 'r'), (S.arSel === r.name ? 'on ' : '') + 'clk', `data-a="goRef" data-v="${esc(r.name)}" role="button" tabindex="0"`)).join('')}
-    <p class="hint">PJ: partidos. Falt.: faltas por partido. V−L: faltas al visitante menos al local por partido. Lib.: libres por partido. T/G: técnicas y faltas graves en total. En gris, árbitros con menos de 3 partidos: poco fiables.</p></section>`;
+  h += `<section class="box"><h3>Árbitros</h3>${tbl(cols, cell('') + cell('PJ', 'r') + cell('Falt.', 'r') + cell('Aj.', 'r') + cell('V−L', 'r') + cell('Lib.', 'r') + cell('T/G', 'r'), 'h')}
+    ${list.map((r) => tbl(cols, `<span class="e w${r.n < 3 ? ' dim' : ''}" title="${esc(r.name)}">${esc(refShort(r.name))}</span>` + cell(r.n, 'r') + cell(fmt(r.f), 'r b') + `<span class="r ${r.af > 0 ? 'sn' : 'sp'}">${esc(sgn(r.af))}</span>` + cell(sgn(r.hv), 'r') + cell(fmt(r.ft), 'r') + cell(r.tecN + r.grN, 'r'), (S.arSel === r.name ? 'on ' : '') + 'clk', `data-a="goRef" data-v="${esc(r.name)}" role="button" tabindex="0"`)).join('')}
+    <p class="hint">PJ: partidos. Falt.: faltas por partido. Aj.: faltas por partido por encima (+) o por debajo (−) de lo que sufren esos mismos equipos con otros árbitros; así se descuenta que un equipo sea duro o limpio. V−L: faltas al visitante menos al local por partido. Lib.: libres por partido. T/G: técnicas y faltas graves en total. En gris, árbitros con menos de 3 partidos: poco fiables.</p></section>`;
   h += refDetail(S.arSel && C.refs[S.arSel] ? C.refs[S.arSel] : null);
   h += techList();
+  return h + '</div>';
+}
+
+function viewPar() {
+  const L = C.rlg, all = Object.values(C.pairs), rep = all.filter((p) => p.n >= 2).sort((a, b) => b.n - a.n || b.f - a.f);
+  const cols = 'minmax(0,1fr) 28px 44px 44px 44px 36px';
+  let h = `<div class="chips" role="group" aria-label="Vista">${chip('arView', 'ref', 'Árbitros', false)}${chip('arView', 'par', 'Parejas', true)}</div>
+    <p class="hint">Cada partido lo pita una pareja. Aquí solo salen las parejas que han coincidido al menos 2 veces: ${rep.length} de ${all.length} parejas distintas en ${C.faN} partidos. Media de la liga: ${fmt(L.f)} faltas por partido.</p><div class="rgrid">`;
+  h += `<section class="box"><h3>Parejas arbitrales</h3>${rep.length ? tbl(cols, cell('') + cell('PJ', 'r') + cell('Falt.', 'r') + cell('Aj.', 'r') + cell('V−L', 'r') + cell('T/G', 'r'), 'h') + rep.map((p) => tbl(cols, `<span class="e w" title="${esc(p.name)}">${esc(p.refs.map(refShort).join(' + '))}</span>` + cell(p.n, 'r') + cell(fmt(p.f), 'r b') + `<span class="r ${p.af > 0 ? 'sn' : 'sp'}">${esc(sgn(p.af))}</span>` + cell(sgn(p.hv), 'r') + cell(p.tecN + p.grN, 'r'))).join('') : '<p class="hint">Todavía no hay parejas que se repitan.</p>'}
+    <p class="hint">Con 2 partidos por pareja los datos son solo orientativos. Aj.: faltas por partido sobre lo esperable para esos equipos.</p></section>`;
+  const one = all.filter((p) => p.n < 2).sort((a, b) => b.g[0].j - a.g[0].j);
+  h += `<section class="box"><h3>Parejas vistas una vez</h3>${one.map((p) => `<div class="gl"><span>${p.refs.map((n) => `<button type="button" class="lk" data-a="goRef" data-v="${esc(n)}">${esc(refShort(n))}</button>`).join(' + ')}<br><small class="mut">J${p.g[0].j} · ${fmt(p.f)} faltas</small></span></div>`).join('')}</section>`;
   return h + '</div>';
 }
 
@@ -275,7 +320,9 @@ function refDetail(R) {
   const d = (v, a, f) => `${f(v)} <span class="rk">(liga ${f(a)})</span>`;
   let h = `<section class="box"><h3>${esc(R.name)}</h3>${R.n < 3 ? '<p class="warn">Solo ' + R.n + (R.n === 1 ? ' partido' : ' partidos') + ': los datos son orientativos.</p>' : ''}
     <div class="tiles t3" style="padding:0">${tile('Partidos', R.n)}${tile('Faltas/partido', fmt(R.f))}${tile('Libres/partido', fmt(R.ft))}${tile('Visit.−local', sgn(R.hv))}${tile('Técnicas', R.tecN)}${tile('Graves', R.grN)}</div>
-    <p>Pita ${d(R.f, L.f, (x) => fmt(x))} faltas y ${d(R.ft, L.ft, (x) => fmt(x))} libres por partido. ${R.hv > 1.5 ? 'Pita bastantes más faltas al visitante que al local.' : R.hv < -1.5 ? 'Pita bastantes más faltas al local que al visitante.' : 'Reparte las faltas de forma equilibrada entre local y visitante.'}</p>`;
+    <p>Ajustado por los equipos que ha pitado, ${R.af > 0.5 ? 'pita ' + fmt(R.af) + ' faltas más por partido de lo normal' : R.af < -0.5 ? 'pita ' + fmt(-R.af) + ' faltas menos por partido de lo normal' : 'pita en la línea de lo normal'} (libres: ${sgn(R.aft)}).</p><p>Pita ${d(R.f, L.f, (x) => fmt(x))} faltas y ${d(R.ft, L.ft, (x) => fmt(x))} libres por partido. ${R.hv > 1.5 ? 'Pita bastantes más faltas al visitante que al local.' : R.hv < -1.5 ? 'Pita bastantes más faltas al local que al visitante.' : 'Reparte las faltas de forma equilibrada entre local y visitante.'}</p>`;
+  const partners = Object.values(C.pairs).filter((P) => P.refs.includes(R.name));
+  if (partners.length) h += `<h4 class="sech">Con quién pita</h4>${partners.map((P) => { const o = P.refs.find((x) => x !== R.name); return `<div class="gl"><span><button type="button" class="lk" data-a="goRef" data-v="${esc(o)}">${esc(o)}</button><br><small class="mut">${P.g.map((g) => 'J' + g.j).join(', ')} · ${fmt(P.f)} faltas/partido</small></span><strong>${P.n}</strong></div>`; }).join('')}`;
   const gcols = 'minmax(0,1fr) 40px 40px 34px';
   h += `<h4 class="sech">Partidos</h4>${tbl(gcols, cell('') + cell('Local', 'r') + cell('Visit.', 'r') + cell('T/G', 'r'), 'h')}${R.g.slice().sort((a, b) => a.i - b.i).map((g) => tbl(gcols, `<span class="e"><button type="button" class="lk" data-a="goGame" data-v="${g.i}">J${g.j} ${esc(sh(g.sides[0].name))} – ${esc(sh(g.sides[1].name))}</button></span>` + cell(g.fa.fouls[0], 'r') + cell(g.fa.fouls[1], 'r') + cell(g.fa.tec[0] + g.fa.tec[1] + g.fa.gr[0] + g.fa.gr[1] || '', 'r'))).join('')}`;
   const pl = Object.entries(R.pl).map(([key, o]) => ({ p: C.P[key], o })).filter((x) => x.p && x.o.g >= 2 && x.o.f >= 3).map((x) => { const rest = x.p.gp - x.o.g; return { ...x, w: x.o.f / x.o.g, r: rest > 0 ? (x.p.fo - x.o.f) / rest : NaN }; }).sort((a, b) => b.w - a.w).slice(0, 10);
@@ -303,6 +350,7 @@ function jugClick(a, v) {
   if (a === 'goTeamRe') { S.blk = 'es'; S.tab = 're'; S.reT = v; S.reG = null; S.rePl = null; return 'top'; }
   if (a === 'goTeamLi') { S.blk = 'li'; S.tab = 'lc'; S.liT = v; return 'top'; }
   if (a === 'goRef') { const same = S.blk === 'jg' && S.tab === 'ja' && S.arSel === v; S.blk = 'jg'; S.tab = 'ja'; S.arSel = same ? null : v; return same ? 'keep' : 'top'; }
+  if (a === 'arView') { S.arView = v; return 'keep'; }
   if (a === 'arSort') { S.arSort = v; return 'keep'; }
   if (a === 'shPl') { S.shPl = S.shPl === v ? null : v; return 'keep'; }
   if (a === 'rePl') { S.rePl = S.rePl === v ? null : v; return 'keep'; }

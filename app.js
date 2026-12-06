@@ -255,7 +255,7 @@ const GUIDE_JG = [
 ];
 
 /* ---------- vista ---------- */
-const S = { qSel: undefined, cmpA: VEN, cmpB: null, reT: VEN, paJ: null, shQ: 0, tab: 'eq', eqSort: 'anet', eqSel: null, juSort: 'val', juTeam: 'all', juMin: true, juSel: null, juLim: 25, paSel: null, blk: 'es', reG: null, liT: VEN, liF: 'todos', liJ: null, vsM: 'anet', pT: VEN, pK: null, pG: null, arSel: null, arSort: 'f', shPl: null, rePl: null };
+const S = { qSel: undefined, cmpA: VEN, cmpB: null, reT: VEN, paJ: null, shQ: 0, tab: 'eq', eqSort: 'anet', eqSel: null, juSort: 'val', juTeam: 'all', juMin: true, juSel: null, juLim: 25, paSel: null, blk: 'es', reG: null, liT: VEN, liF: 'todos', liJ: null, vsM: 'anet', pT: VEN, pK: null, pG: null, arSel: null, arSort: 'f', arView: 'ref', shPl: null, rePl: null };
 let DATA = null, C = null, SH = {};
 
 const chip = (act, val, label, on) => `<button type="button" class="chip" data-a="${act}" data-v="${esc(val)}" aria-pressed="${on}">${esc(label)}</button>`;
@@ -297,8 +297,8 @@ function teamDetail(t) {
   const trend = t.games.map((g, k) => {
     const v = nets[k], w = Math.round(100 * Math.abs(v) / mx);
     return `<div class="trend"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc('J' + g.j + ' ' + (g.home ? 'vs' : 'en') + ' ' + g.rival)}</span>
-      <span class="l"><em style="background:#FF9C1B;border-radius:3px 0 0 3px;width:${v < 0 ? w : 0}%"></em></span>
-      <span class="rr"><em style="background:#1F4E78;border-radius:0 3px 3px 0;width:${v > 0 ? w : 0}%"></em></span>
+      <span class="l"><em style="background:#FF8A1F;border-radius:3px 0 0 3px;width:${v < 0 ? w : 0}%"></em></span>
+      <span class="rr"><em style="background:#0A4DA8;border-radius:0 3px 3px 0;width:${v > 0 ? w : 0}%"></em></span>
       <b style="text-align:right">${esc(sgn(v, 0))}</b></div>`;
   }).join('');
   const better = (a, b, hi) => (hi ? a > b : a < b);
@@ -374,12 +374,12 @@ function viewPa() {
 
 
 function courtLines() {
-  const l = 'fill="none" stroke="#8A94A0" stroke-width=".8"';
+  const l = 'fill="none" stroke="#7D8DA8" stroke-width=".8"';
   return `<rect x=".5" y=".5" width="149" height="139" ${l}/>
     <rect x="50.5" y=".5" width="49" height="57.5" ${l}/>
     <path d="M57 58A18 18 0 0 0 93 58" ${l}/><path d="M57 58A18 18 0 0 1 93 58" ${l} stroke-dasharray="3 3"/>
     <path d="M62.5 15.75A12.5 12.5 0 0 0 87.5 15.75" ${l}/>
-    <path d="M66 12H84" stroke="#8A94A0" stroke-width="1.4"/><circle cx="75" cy="15.75" r="2.25" ${l}/>
+    <path d="M66 12H84" stroke="#7D8DA8" stroke-width="1.4"/><circle cx="75" cy="15.75" r="2.25" ${l}/>
     <path d="M9 .5V29.9A67.5 67.5 0 0 0 141 29.9V.5" ${l}/>
     <path d="M57 140A18 18 0 0 1 93 140" ${l}/>`;
 }
@@ -388,8 +388,8 @@ function courtSvg(sel, label, who) {
   const pts = sel.slice().sort((a, b) => a[5] - b[5]).map((r) => {
     const cx = (r[4] * 1.5).toFixed(1), cy = (Math.min(r[3], 50) * 2.8).toFixed(1);
     const tt = who ? `<title>${esc(who(r))} · ${r[5] ? 'anotado' : 'fallado'}</title>` : '';
-    return r[5] ? `<circle cx="${cx}" cy="${cy}" r="2.7" fill="#1F4E78" stroke="#fff" stroke-width=".7">${tt}</circle>`
-      : `<path d="M${cx - 2} ${cy - 2}l4 4m0-4l-4 4" stroke="#E07B00" stroke-width="1.5" stroke-linecap="round" fill="none">${tt}</path>`;
+    return r[5] ? `<circle cx="${cx}" cy="${cy}" r="2.7" fill="#0A4DA8" stroke="#fff" stroke-width=".7">${tt}</circle>`
+      : `<path d="M${cx - 2} ${cy - 2}l4 4m0-4l-4 4" stroke="#F57C00" stroke-width="1.5" stroke-linecap="round" fill="none">${tt}</path>`;
   }).join('');
   return `<svg class="court" viewBox="0 0 150 140" role="img" aria-label="${esc(label)}: ${made} anotados de ${sel.length}">${courtLines()}${pts}</svg>`;
 }
@@ -449,7 +449,7 @@ function gameDetail(g) {
 function qcol(v) {
   if (v == null || !isFinite(v)) return '';
   const a = Math.min(0.55, Math.abs(v) / 14);
-  return v >= 0 ? `background:rgba(31,78,120,${a.toFixed(2)})${a > 0.35 ? ';color:#fff' : ''}` : `background:rgba(255,156,27,${a.toFixed(2)})`;
+  return v >= 0 ? `background:rgba(10,77,168,${a.toFixed(2)})${a > 0.35 ? ';color:#fff' : ''}` : `background:rgba(255,138,31,${a.toFixed(2)})`;
 }
 const qcell = (v, d) => `<span class="r qc" style="${qcol(v)}">${esc(sgn(v, d == null ? 1 : d))}</span>`;
 const ord = (i) => (i + 1) + 'º';
@@ -467,7 +467,7 @@ function viewQ() {
   h += '</div>';
   teams.forEach((t) => {
     if (sel !== t.name) return;
-    h += `<div class="card open qright ${t.name === VEN ? 'v' : ''}"><div class="det g2" style="border:0;padding-top:12px"><h3 class="wide" style="font-family:Roboto,sans-serif;font-size:18px">${esc(t.short)}</h3>${qDetail(t)}</div></div>`;
+    h += `<div class="card open qright ${t.name === VEN ? 'v' : ''}"><div class="det g2" style="border:0;padding-top:12px"><h3 class="wide" style="font-family:'Barlow Condensed',sans-serif;font-size:18px">${esc(t.short)}</h3>${qDetail(t)}</div></div>`;
   });
   return h + '</div>';
 }
