@@ -23,10 +23,13 @@ async function token(id) {
   return m && m[1];
 }
 async function api(id, tk, ep = 'BoxScore') {
-  const r = await fetch(`https://intrafeb.feb.es/LiveStats.API/api/v1/${ep}/${id}`, { headers: { ...UA, Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
-  if (r.status === 204 || r.status === 404) return null;
-  if (!r.ok) throw new Error(`API ${ep} ${id}: HTTP ${r.status}`);
-  return r.json();
+  for (let n = 0; ; n++) {
+    const r = await fetch(`https://intrafeb.feb.es/LiveStats.API/api/v1/${ep}/${id}`, { headers: { ...UA, Authorization: `Bearer ${tk}`, Accept: 'application/json' } });
+    if (r.status === 429 && n < 6) { await new Promise((ok) => setTimeout(ok, 4000 * (n + 1))); continue; } // demasiadas peticiones: espera y reintenta
+    if (r.status === 204 || r.status === 404) return null;
+    if (!r.ok) throw new Error(`API ${ep} ${id}: HTTP ${r.status}`);
+    return r.json();
+  }
 }
 const num = (x) => Number(x) || 0;
 const clean = (s) => String(s).replace(/\t/g, ' ').replace(/\s+/g, ' ').trim();
@@ -65,8 +68,14 @@ async function pool(items, n, fn) {
   return out;
 }
 
+// Solo se consultan partidos que ya han empezado según el calendario (si no hay calendario, se explora todo el rango)
 const ids = [];
-for (let id = FROM; id <= TO; id++) if (!have.has(id)) ids.push(id); // los ya terminados no cambian
+{
+  let cal = null;
+  try { cal = JSON.parse(readFileSync(new URL('../calendario.json', import.meta.url), 'utf8')); } catch { /* sin calendario */ }
+  const started = cal ? new Set(cal.jornadas.flatMap((J) => J.matches).filter((m) => new Date(m.ko).getTime() < Date.now() + 3600e3).map((m) => m.p)) : null;
+  for (let id = FROM; id <= TO; id++) if (!have.has(id) && (!started || started.has(id))) ids.push(id); // los ya terminados no cambian
+}
 console.log(`Partidos ya guardados: ${have.size}. A consultar: ${ids.length}`);
 
 // El token es válido para toda la API: se obtiene una vez (y se renueva si caduca)
@@ -104,7 +113,7 @@ const pb = existsSync(PBF) ? JSON.parse(readFileSync(PBF, 'utf8')) : { games: {}
 const need = games.map((g) => g.i).filter((id) => !pb.games[id]);
 console.log(`Jugada a jugada pendiente: ${need.length} partidos`);
 let pbAdded = 0, pbFails = 0;
-await pool(need, 4, async (id) => {
+await pool(need, 2, async (id) => {
   for (let tryN = 0; tryN < 2; tryN++) {
     try {
       let j;
@@ -128,7 +137,7 @@ const sh = existsSync(SHF) ? JSON.parse(readFileSync(SHF, 'utf8')) : { games: {}
 const needS = games.map((g) => g.i).filter((id) => !sh.games[id]);
 console.log(`Gráfico de tiro pendiente: ${needS.length} partidos`);
 let shAdded = 0, shFails = 0;
-await pool(needS, 4, async (id) => {
+await pool(needS, 2, async (id) => {
   for (let tryN = 0; tryN < 2; tryN++) {
     try {
       let j;
@@ -155,7 +164,7 @@ const fa = existsSync(FAF) ? JSON.parse(readFileSync(FAF, 'utf8')) : { games: {}
 const needF = games.map((g) => g.i).filter((id) => !fa.games[id]);
 console.log(`Árbitros y faltas pendientes: ${needF.length} partidos`);
 let faAdded = 0, faFails = 0;
-await pool(needF, 4, async (id) => {
+await pool(needF, 2, async (id) => {
   for (let tryN = 0; tryN < 2; tryN++) {
     try {
       let j;
