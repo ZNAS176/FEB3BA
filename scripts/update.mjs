@@ -3,12 +3,14 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { buildPbp } from './pbp.mjs';
 import { buildShots } from './shots.mjs';
+import { buildFaltas } from './faltas.mjs';
 import { updateCalendar } from './calendario.mjs';
 
 const FIRST = 2537025, FROM = 2537015, TO = 2537260; // rango de ids a explorar (7 partidos por jornada)
 const FILE = new URL('../data.json', import.meta.url);
 const PBF = new URL('../pbp.json', import.meta.url);
 const SHF = new URL('../shots.json', import.meta.url);
+const FAF = new URL('../faltas.json', import.meta.url);
 const UA = { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/124 Safari/537.36', 'Accept-Language': 'es-ES,es;q=0.9' };
 
 const old = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { games: [] };
@@ -146,6 +148,33 @@ await pool(needS, 4, async (id) => {
 if (shAdded) {
   writeFileSync(SHF, JSON.stringify({ updated: new Date().toISOString(), games: sh.games }));
   console.log(`shots.json actualizado (+${shAdded}, ${shFails} sin datos).`);
+}
+
+// ---- Árbitros y faltas de cada partido (una sola vez por partido terminado) ----
+const fa = existsSync(FAF) ? JSON.parse(readFileSync(FAF, 'utf8')) : { games: {} };
+const needF = games.map((g) => g.i).filter((id) => !fa.games[id]);
+console.log(`Árbitros y faltas pendientes: ${needF.length} partidos`);
+let faAdded = 0, faFails = 0;
+await pool(needF, 4, async (id) => {
+  for (let tryN = 0; tryN < 2; tryN++) {
+    try {
+      let j;
+      try { j = await api(id, tk, 'KeyFacts'); } catch (e) { if (/401|403/.test(e.message) && tryN === 0) { tk = null; await ensure(); continue; } throw e; }
+      const r = j && buildFaltas(j, id);
+      if (!r) { faFails++; console.warn(`Sin faltas utilizables: ${id}`); return; }
+      const g = have.get(id);
+      if (g) { // comprobación: faltas del acta frente a las del jugada a jugada
+        const own = [0, 1].map((t) => r.f.filter((x) => x[0] === t && /[POFAXD]/.test(x[2])).length);
+        const box = [g.h.t[13], g.a.t[13]];
+        if (own[0] < box[0] - 3 || own[1] < box[1] - 3) console.warn(`Aviso ${id}: faltas ${own} vs acta ${box}`);
+      }
+      delete r.i; fa.games[id] = r; faAdded++; return;
+    } catch (e) { if (tryN === 1) { faFails++; console.warn(e.message); } }
+  }
+});
+if (faAdded) {
+  writeFileSync(FAF, JSON.stringify({ updated: new Date().toISOString(), games: fa.games }));
+  console.log(`faltas.json actualizado (+${faAdded}, ${faFails} sin datos).`);
 }
 
 // ---- Calendario: cambios de fecha u hora de los próximos partidos (una vez al día) ----
