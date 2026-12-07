@@ -225,6 +225,30 @@ function viewJp() { // plantilla de un equipo
   return h + '</div>';
 }
 
+function trayectoria(p) {
+  const L = p.log.slice().sort((a, b) => a.j - b.j), n = L.length;
+  let h = '<section class="box"><h3>Trayectoria</h3>';
+  if (n < 2) h += '<p class="hint">Con un solo partido todavía no hay evolución que mostrar.</p>';
+  else {
+    const mx = Math.max(10, ...L.map((g) => g.pts)), av = (a, f) => a.length ? a.reduce((s, g) => s + f(g), 0) / a.length : NaN;
+    h += `<p class="hint">Puntos por jornada (barra) y valoración (número) en esta temporada.</p><div class="traj">${L.map((g) => `<button type="button" class="tb" data-a="goGame" data-v="${g.gid}" title="J${g.j} ${g.vs} ${esc(g.rival)}: ${g.pts} pt, VAL ${g.val}"><i style="height:${Math.max(3, Math.round(70 * g.pts / mx))}px" class="${g.home ? 'h' : 'a'}"></i><b>${g.pts}</b><small>J${g.j}</small><em>${g.val}</em></button>`).join('')}</div>
+      <p class="rk">Azul: en casa · naranja: fuera.</p>`;
+    const k = Math.min(5, Math.floor(n / 2)), last = L.slice(-k), prev = L.slice(0, n - k);
+    const rows = [['Minutos', (g) => g.sec / 60], ['Puntos', (g) => g.pts], ['Rebotes', (g) => g.reb], ['Asistencias', (g) => g.ast], ['VAL', (g) => g.val]];
+    const c = 'minmax(0,1fr) 50px 50px 46px';
+    h += `<h4 class="sech">Últimos ${k} partidos frente a los anteriores</h4>${tbl(c, cell('') + cell('Últ.' + k, 'r') + cell('Antes', 'r') + cell('Dif.', 'r'), 'h')}${rows.map(([l, f]) => { const a = av(last, f), b = av(prev, f), d = a - b; return tbl(c, cell(l, 'e') + cell(fmt(a), 'r b') + cell(fmt(b), 'r') + `<span class="r ${d > 0.05 ? 'sp' : d < -0.05 ? 'sn' : ''}">${esc(sgn(d))}</span>`); }).join('')}`;
+    const ca = L.filter((g) => g.home), fu = L.filter((g) => !g.home);
+    if (ca.length && fu.length) h += `<h4 class="sech">Casa y fuera</h4>${tbl(c, cell('') + cell('Casa', 'r') + cell('Fuera', 'r') + cell('Dif.', 'r'), 'h')}${[['Puntos', (g) => g.pts], ['VAL', (g) => g.val]].map(([l, f]) => { const a = av(ca, f), b = av(fu, f), d = a - b; return tbl(c, cell(l + ' (' + ca.length + '/' + fu.length + ' PJ)', 'e') + cell(fmt(a), 'r b') + cell(fmt(b), 'r') + cell(sgn(d), 'r')); }).join('')}`;
+    const best = L.slice().sort((a, b) => b.val - a.val)[0];
+    h += `<p>Mejor partido: <button type="button" class="lk" data-a="goGame" data-v="${best.gid}">J${best.j} ${best.vs} ${esc(best.rival)}</button> (${best.pts} pt, VAL ${best.val}).</p>`;
+  }
+  const cr = C.car && C.car[p.key];
+  if (cr && cr.length) {
+    const cc = 'minmax(0,1fr) 30px 40px 38px';
+    h += `<h4 class="sech">Carrera (temporadas anteriores)</h4>${tbl(cc, cell('Temporada · equipo') + cell('PJ', 'r') + cell('Pt/p', 'r') + cell('Min', 'r'), 'h')}${cr.map((x) => tbl(cc, cell(x.s + ' · ' + x.t, 'e') + cell(x.g, 'r') + cell(fmt(x.pts), 'r b') + cell(x.min != null ? fmt(x.min) : '—', 'r'))).join('')}`;
+  } else h += '<p class="hint">La carrera en temporadas anteriores aparecerá cuando se descargue de la web de la FEB.</p>';
+  return h + '</section>';
+}
 function viewJf() {
   const t = C.T[S.pT] || C.T[VEN];
   const ps = Object.values(C.P).filter((p) => p.teamFull === t.name).sort((a, b) => b.sec - a.sec);
@@ -260,6 +284,7 @@ function viewJf() {
     ${tbl(zc, cell('Zona') + cell('Reparto', 'r') + cell('Acierto', 'r') + cell('Liga', 'r'), 'h')}
     ${zz.map((q, k) => tbl(zc, cell(ZN[k], 'e') + cell(tt ? pct(100 * q.a / tt) : '—', 'r') + cell(rate(q.m, q.a) + (q.a ? ' (' + q.m + '/' + q.a + ')' : ''), 'r b') + cell(rate(C.zlg[k].m, C.zlg[k].a), 'r'))).join('')}
     <div class="courts one">${courtSvg(rows, 'Tiros de ' + p.n, (r) => { const g = dateOf(r[6]); return 'J' + g.j + ' · ' + r[2] + 'º cuarto'; })}</div><p class="rk">● anotado · ✕ fallado · ${tt} tiros de campo. Todos se dibujan hacia el mismo aro.</p>` : '<p class="hint">Aún no hay datos de tiro de este jugador.</p>'}</section>`;
+  h += trayectoria(p);
   // partidos
   const lc = 'minmax(0,1fr) 38px 30px 30px 30px 34px';
   h += `<section class="box"><h3>Partido a partido</h3>${tbl(lc, cell('') + cell('MIN', 'r') + cell('PT', 'r') + cell('RB', 'r') + cell('AS', 'r') + cell('GS', 'r'), 'h')}
