@@ -997,7 +997,7 @@ document.addEventListener('click', (e) => {
 fetch('data.json', { cache: 'no-cache' }).then((r) => r.json()).then((d) => fetch('pbp.json', { cache: 'no-cache' })
   .then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} }))
   .then((pb) => fetch('shots.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} }))
-    .then((sj) => fetch('calendario.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((cj) => fetch('faltas.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} })).then((fj) => { CAL = cj; SH = sj.games || {}; DATA = d; C = compute(d.games); addPbp(C, pb); addShots(C); addFaltas(C, fj); render(); }))))).catch(() => {
+    .then((sj) => fetch('calendario.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((cj) => fetch('faltas.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : { games: {} })).catch(() => ({ games: {} })).then((fj) => fetch('carrera.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).catch(() => null).then((kj) => { CAL = cj; SH = sj.games || {}; DATA = d; C = compute(d.games); addPbp(C, pb); addShots(C); addFaltas(C, fj); C.carDb = kj && kj.p; render(); })))))).catch(() => {
   document.getElementById('view').innerHTML = '<p class="empty">No se han podido cargar los datos. Comprueba la conexión e inténtalo de nuevo.</p>';
 });
 

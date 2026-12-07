@@ -225,6 +225,15 @@ function viewJp() { // plantilla de un equipo
   return h + '</div>';
 }
 
+const tcase0 = (x) => x.toLowerCase().replace(/(^|[\s\-.'(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+function careerOf(p) {
+  const db = C.carDb; if (!db) return null;
+  if (db[p.key]) return db[p.key];
+  const m = /^(\S+)\s+(\S+)/.exec(p.key.split('|')[1] || ''), team = p.key.split('|')[0];
+  if (!m) return null;
+  const hit = Object.entries(db).find(([k]) => k.startsWith(team + '|' + m[1] + ' ' + m[2]));
+  return hit ? hit[1] : null;
+}
 function trayectoria(p) {
   const L = p.log.slice().sort((a, b) => a.j - b.j), n = L.length;
   let h = '<section class="box"><h3>Trayectoria</h3>';
@@ -242,10 +251,16 @@ function trayectoria(p) {
     const best = L.slice().sort((a, b) => b.val - a.val)[0];
     h += `<p>Mejor partido: <button type="button" class="lk" data-a="goGame" data-v="${best.gid}">J${best.j} ${best.vs} ${esc(best.rival)}</button> (${best.pts} pt, VAL ${best.val}).</p>`;
   }
-  const cr = C.car && C.car[p.key];
-  if (cr && cr.length) {
-    const cc = 'minmax(0,1fr) 30px 40px 38px';
-    h += `<h4 class="sech">Carrera (temporadas anteriores)</h4>${tbl(cc, cell('Temporada · equipo') + cell('PJ', 'r') + cell('Pt/p', 'r') + cell('Min', 'r'), 'h')}${cr.map((x) => tbl(cc, cell(x.s + ' · ' + x.t, 'e') + cell(x.g, 'r') + cell(fmt(x.pts), 'r b') + cell(x.min != null ? fmt(x.min) : '—', 'r'))).join('')}`;
+  const cr = careerOf(p);
+  if (cr) {
+    const cur = '26/27', ss = cr.s.filter((x) => x.s !== cur), seasons = cr.c.filter((x) => x.s !== cur).slice().reverse();
+    const cc = 'minmax(0,1fr) 28px 38px 38px 40px 38px';
+    const stOf = (x) => ss.filter((y) => y.s === x.s && x.club.toUpperCase().includes(y.t.toUpperCase()));
+    const rows = seasons.length ? seasons : ss.map((y) => ({ s: y.s, cat: y.f, club: y.t }));
+    h += `<h4 class="sech">Carrera (temporadas anteriores)</h4>${tbl(cc, cell('Temporada · equipo') + cell('PJ', 'r') + cell('MIN', 'r') + cell('PT', 'r') + cell('T3%', 'r') + cell('VAL', 'r'), 'h')}
+      ${rows.map((x) => { const y = (stOf(x)[0]) || ss.find((z) => z.s === x.s); const nm = x.club.replace(/^.*\[(.*)\]$/, '$1'); return tbl(cc, `<span class="e w"><b>${esc(x.s)}</b> · ${esc(tcase0(nm))}<br><small class="mut">${esc(tcase0(x.cat || ''))}${x.baja ? ' · baja ' + esc(x.baja) : ''}</small></span>` + cell(y ? y.g : '—', 'r') + cell(y && y.m != null ? Math.round(y.m) : '—', 'r') + cell(y ? fmt(y.p) : '—', 'r b') + cell(y && y.t3 != null ? Math.round(y.t3) : '—', 'r') + cell(y ? fmt(y.v) : '—', 'r')); }).join('')}
+      ${cr.tot ? tbl(cc, cell('Total carrera', 'e') + cell(cr.tot.g, 'r') + cell(Math.round(cr.tot.m), 'r') + cell(fmt(cr.tot.p), 'r b') + cell(cr.tot.t3 != null ? Math.round(cr.tot.t3) : '—', 'r') + cell(fmt(cr.tot.v), 'r'), 'me') : ''}
+      <p class="hint">Medias por partido (minutos, puntos, triples %, valoración) según la web de la FEB. ${cr.tot ? 'Esta temporada: ' + fmt(p.pts_g) + ' pt y ' + fmt(p.val_g) + ' de VAL, frente a ' + fmt(cr.tot.p) + ' pt y ' + fmt(cr.tot.v) + ' de VAL de media en su carrera.' : ''}</p>`;
   } else h += '<p class="hint">La carrera en temporadas anteriores aparecerá cuando se descargue de la web de la FEB.</p>';
   return h + '</section>';
 }
