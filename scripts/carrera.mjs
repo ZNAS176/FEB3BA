@@ -61,7 +61,7 @@ async function rosterOf(game) {
   return links.map((l) => ({ ...l, teamName: order.indexOf(l.team) === 0 ? game.h.name : game.a.name }));
 }
 
-export async function updateCarrera(games, maxPerRun = 90) {
+export async function updateCarrera(games, maxPerRun = 220) {
   const db = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { p: {} };
   const latest = new Map();
   games.forEach((g) => { [g.h.name, g.a.name].forEach((n) => { if (!latest.has(n) || latest.get(n).i < g.i) latest.set(n, g); }); });
