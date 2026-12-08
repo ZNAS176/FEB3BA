@@ -203,7 +203,7 @@ function advice(p) {
 /* ---------- vistas ---------- */
 const teamsSorted = () => Object.values(C.T).sort((a, b) => (a.name === VEN ? -1 : b.name === VEN ? 1 : a.short.localeCompare(b.short, 'es')));
 const pickTeam = (act, cur, label) => `<label><span class="lbl">${label}</span><select data-a="${act}" aria-label="${label}">${teamsSorted().map((t) => `<option value="${esc(t.name)}" ${t.name === cur ? 'selected' : ''}>${esc(t.short)}</option>`).join('')}</select></label>`;
-const plLink = (p, txt) => `<button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">${esc(txt || p.n)}</button>`;
+const plLink = (p, txt) => `<button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">${(txt ? '' : dor(p)) + esc(txt || p.n)}</button>`;
 const bar = (pc) => `<span class="pbar"><i style="width:${Math.max(3, Math.round(pc))}%" class="${pc >= 70 ? 'g' : pc <= 30 ? 'b' : ''}"></i></span>`;
 
 function viewJp() { // plantilla de un equipo
@@ -218,7 +218,7 @@ function viewJp() { // plantilla de un equipo
   h += `<p class="hint">Titulares habituales: ${esc(starters.map((p) => p.n).join(', '))}. Toca un jugador para ver su ficha completa. Los puntos fuertes y débiles comparan al jugador con los ${POOLP().length} de la liga que juegan 10 o más minutos por partido. <button type="button" class="lk" data-a="goTeamRe" data-v="${esc(t.name)}">Informe del equipo</button> · <button type="button" class="lk" data-a="goTeamLi" data-v="${esc(t.name)}">Calendario</button></p><div class="list">`;
   ps.forEach((p) => {
     const P = profile(p), f = P.fort.slice(0, 2).map((x) => x.m.l), d = P.deb.slice(0, 2).map((x) => x.m.l);
-    h += `<div class="card ${p.teamFull === VEN ? 'v' : ''}"><button type="button" class="rowb" data-a="goPl" data-v="${esc(p.key)}"><span class="mid" style="grid-column:1/-1"><span class="nm">${esc(p.n)} <em class="role">${esc(P.role)}</em></span>
+    h += `<div class="card ${p.teamFull === VEN ? 'v' : ''}"><button type="button" class="rowb" data-a="goPl" data-v="${esc(p.key)}"><span class="mid" style="grid-column:1/-1"><span class="nm">${dor(p)}${esc(p.n)} <em class="role">${esc(P.role)}</em></span>
       <span class="sub">${p.gp} partidos · ${fmt(p.mpg)} min · ${fmt(p.pts_g)} pts · ${fmt(p.reb_g)} reb · ${fmt(p.ast_g)} ast · TS ${pct(p.ts)}</span>
       ${f.length ? `<span class="sub up">▲ ${esc(f.join(' · '))}</span>` : ''}${d.length ? `<span class="sub dn">▼ ${esc(d.join(' · '))}</span>` : ''}${smallN(p) ? '<span class="sub">Pocos minutos: muestra pequeña</span>' : ''}</span></button></div>`;
   });
@@ -272,8 +272,8 @@ function viewJf() {
   if (!p) return '<p class="empty">Sin jugadores.</p>';
   S.pK = p.key;
   const P = profile(p), A = advice(p), dateOf = (id) => C.games.find((g) => g.i === id);
-  let h = `<div class="cmp-pick noprint" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)">${pickTeam('pT', t.name, 'Equipo')}<label><span class="lbl">Jugador</span><select data-a="pK" aria-label="Jugador">${ps.map((q) => `<option value="${esc(q.key)}" ${q.key === p.key ? 'selected' : ''}>${esc(q.n)}</option>`).join('')}</select></label></div>`;
-  h += `<section class="box full"><h3>${esc(p.n)} · ${esc(p.team)}</h3><p><strong>${esc(P.role)}</strong> · ${p.gp} partidos (${p.st} de titular) · ${fmt(p.mpg)} min por partido.
+  let h = `<div class="cmp-pick noprint" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)">${pickTeam('pT', t.name, 'Equipo')}<label><span class="lbl">Jugador</span><select data-a="pK" aria-label="Jugador">${ps.map((q) => `<option value="${esc(q.key)}" ${q.key === p.key ? 'selected' : ''}>${q.dor ? '#' + esc(q.dor) + ' ' : ''}${esc(q.n)}</option>`).join('')}</select></label></div>`;
+  h += `<section class="box full"><h3>${dor(p)}${esc(p.n)} · ${esc(p.team)}</h3><p><strong>${esc(P.role)}</strong> · ${p.gp} partidos (${p.st} de titular) · ${fmt(p.mpg)} min por partido.
     <button type="button" class="lk" data-a="goTeamRe" data-v="${esc(p.teamFull)}">Informe del equipo</button> · <button type="button" class="lk" data-a="goPlantilla" data-v="${esc(p.teamFull)}">Plantilla</button> · <button type="button" class="lk" data-a="goTeamLi" data-v="${esc(p.teamFull)}">Calendario</button></p>
     ${smallN(p) ? '<p class="warn">Muestra pequeña (menos de 3 partidos o 30 minutos): las valoraciones son orientativas.</p>' : ''}
     <div class="tiles" style="padding:0">${[['Puntos', fmt(p.pts_g)], ['Rebotes', fmt(p.reb_g)], ['Asist.', fmt(p.ast_g)], ['VAL', fmt(p.val_g)], ['TS%', pct(p.ts)], ['USG%', pct(p.usg)]].map(([l, v]) => tile(l, v)).join('')}</div></section>`;

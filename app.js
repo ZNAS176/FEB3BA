@@ -26,6 +26,7 @@ const SHORT = {
 const sh = (n) => SHORT[n] || n;
 const tc = (s) => s.toLowerCase().replace(/(^|[\s\-.'])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 const norm = (s) => tc(s.replace(/\t/g, ' ').replace(/\s+/g, ' ').trim().replace('P. ZENTRO ', 'P. '));
+const dor = (p) => (p && p.dor ? `<span class="dor">${esc(p.dor)}</span>` : '');
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- formato ---------- */
@@ -63,8 +64,9 @@ function compute(G) {
         const a = P[key] || (P[key] = {
           key, n: name, teamFull: s.name, team: sh(s.name), gp: 0, sec: 0, st: 0,
           pts: 0, p1m: 0, p1a: 0, p2m: 0, p2a: 0, p3m: 0, p3a: 0, orb: 0, drb: 0, ast: 0, stl: 0, tov: 0, blk: 0, pf: 0, val: 0, pm: 0, gmsc: 0,
-          usedP: 0, usedDen: 0, astDen: 0, trbDen: 0, orbDen: 0, drbDen: 0, stlDen: 0, blkDen: 0, log: []
+          usedP: 0, usedDen: 0, astDen: 0, trbDen: 0, orbDen: 0, drbDen: 0, stlDen: 0, blkDen: 0, log: [], dc: {}
         });
+        if (p[1] !== '' && p[1] != null) a.dc[p[1]] = (a.dc[p[1]] || 0) + 1;
         const mins = p[2] / 60, fr = mins / gm, fgm = p[6] + p[8], fga = p[7] + p[9];
         a.gp += 1; a.sec += p[2]; a.st += p[20];
         a.pts += p[3]; a.p1m += p[4]; a.p1a += p[5]; a.p2m += p[6]; a.p2a += p[7]; a.p3m += p[8]; a.p3a += p[9];
@@ -140,6 +142,7 @@ function compute(G) {
 
   Object.values(P).forEach((p) => {
     const g = p.gp, min = p.sec / 60;
+    p.dor = Object.entries(p.dc).sort((x, y) => y[1] - x[1])[0]?.[0] || '';
     p.mpg = min / g;
     p.fgm = p.p2m + p.p3m; p.fga = p.p2a + p.p3a; p.reb = p.orb + p.drb;
     p.pts_g = p.pts / g; p.reb_g = p.reb / g; p.ast_g = p.ast / g; p.stl_g = p.stl / g; p.blk_g = p.blk / g; p.tov_g = p.tov / g; p.val_g = p.val / g; p.gmsc_g = p.gmsc / g;
@@ -310,7 +313,7 @@ function teamDetail(t) {
     <div class="sec"><h3>Cuatro factores</h3>${tbl('minmax(0,1fr) 64px 64px', cell('') + cell('Equipo', 'r') + cell('Rivales', 'r'), 'h')}
       ${fac('Acierto de tiro (eFG%)', t.efg, t.oefg, pct, true)}${fac('Pérdidas por posesión', t.tov, t.otov, pct, false)}${fac('Rebote ofensivo', t.orb, t.oorb, pct, true)}${fac('Tiros libres por tiro de campo', t.ftr, t.oftr, pct, true)}</div>
     <div class="sec"><h3>Jugadores clave</h3><p style="padding:0 0 4px"><button type="button" class="lk" data-a="goPlantilla" data-v="${esc(t.name)}">Ver plantilla completa →</button></p>${tbl(cols, cell('') + cell('PTS', 'r') + cell('REB', 'r') + cell('AST', 'r') + cell('VAL', 'r'), 'h')}
-      ${top.map((p) => tbl(cols, `<span class="e"><button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">${esc(p.n)}</button></span>` + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('')}</div>
+      ${top.map((p) => tbl(cols, `<span class="e"><button type="button" class="lk" data-a="goPl" data-v="${esc(p.key)}">${dor(p)}${esc(p.n)}</button></span>` + cell(fmt(p.pts_g), 'r b') + cell(fmt(p.reb_g), 'r') + cell(fmt(p.ast_g), 'r') + cell(fmt(p.val_g), 'r'))).join('')}</div>
     <div class="sec"><h3>Partidos</h3>${t.games.map((g) => `<div class="gl">${vdChip(g.win)}<span>J${g.j} · ${g.home ? 'vs' : 'en'} ${esc(g.rival)}</span><strong>${esc(g.score)}</strong></div>`).join('')}</div></div>`;
 }
 
@@ -328,7 +331,7 @@ function viewJu() {
   shown.forEach((p, i) => {
     const open = S.juSel === p.key;
     h += `<div class="card ${p.teamFull === VEN ? 'v' : ''} ${open ? 'open' : ''}"><button type="button" class="rowb" data-a="juSel" data-v="${esc(p.key)}" aria-expanded="${open}">
-      <span class="rank">${i + 1}</span><span class="mid"><span class="nm">${esc(p.n)}</span><span class="sub">${esc(p.team)} · ${p.gp} ${p.gp === 1 ? 'partido' : 'partidos'} · ${fmt(p.mpg)} min · ${fmt(p.pts_g)}/${fmt(p.reb_g)}/${fmt(p.ast_g)}</span></span>
+      <span class="rank">${i + 1}</span><span class="mid"><span class="nm">${dor(p)}${esc(p.n)}</span><span class="sub">${esc(p.team)} · ${p.gp} ${p.gp === 1 ? 'partido' : 'partidos'} · ${fmt(p.mpg)} min · ${fmt(p.pts_g)}/${fmt(p.reb_g)}/${fmt(p.ast_g)}</span></span>
       <span class="big"><b>${esc(def.f(def.get(p)))}</b><i>${esc(def.label)}</i></span></button>`;
     if (open) h += playerDetail(p);
     h += '</div>';
@@ -436,7 +439,7 @@ function gameDetail(g) {
   ].join('');
   const pc = 'minmax(0,1fr) 38px 30px 30px 30px 34px 34px';
   const box = (s) => `<div class="sec"><h3>${esc(sh(s.name))}</h3>${tbl(pc, cell('') + ['MIN', 'PT', 'RB', 'AS', 'VA', '+/-'].map((x) => cell(x, 'r')).join(''), 'h')}
-    ${s.pl.slice().sort((x, y) => y[3] - x[3] || y[2] - x[2]).map((p) => tbl(pc, `<span class="e">${C.P[s.name + '|' + norm(p[0])] ? `<button type="button" class="lk" data-a="goPl" data-v="${esc(s.name + '|' + norm(p[0]))}">${esc(norm(p[0]))}</button>` : esc(norm(p[0]))}</span>` + cell(mmss(p[2]), 'r') + cell(p[3], 'r b') + cell(p[10] + p[11], 'r') + cell(p[12], 'r') + cell(p[18], 'r') + cell(p[19] > 0 ? '+' + p[19] : p[19], 'r'))).join('')}</div>`;
+    ${s.pl.slice().sort((x, y) => y[3] - x[3] || y[2] - x[2]).map((p) => tbl(pc, `<span class="e">${C.P[s.name + '|' + norm(p[0])] ? `<button type="button" class="lk" data-a="goPl" data-v="${esc(s.name + '|' + norm(p[0]))}"><span class="dor">${esc(p[1])}</span>${esc(norm(p[0]))}</button>` : esc(norm(p[0]))}</span>` + cell(mmss(p[2]), 'r') + cell(p[3], 'r b') + cell(p[10] + p[11], 'r') + cell(p[12], 'r') + cell(p[18], 'r') + cell(p[19] > 0 ? '+' + p[19] : p[19], 'r'))).join('')}</div>`;
   const refsLine = g.refs && g.refs.length ? `<div class="sec wide"><h3>Árbitros</h3><p>${g.refs.map((n) => `<button type="button" class="lk" data-a="goRef" data-v="${esc(n)}">${esc(n)}</button>`).join(' · ')}${g.fa ? ` · Faltas ${g.fa.fouls[0]}–${g.fa.fouls[1]}${g.fa.tec[0] + g.fa.tec[1] ? ' · técnicas ' + (g.fa.tec[0] + g.fa.tec[1]) : ''}${g.fa.gr[0] + g.fa.gr[1] ? ' · graves ' + (g.fa.gr[0] + g.fa.gr[1]) : ''}` : ''}</p></div>` : '';
   return `<div class="det g2" style="padding-top:10px">
     ${refsLine}<div class="sec">${tbl(qc, cell('Cuartos') + cell('1', 'r') + cell('2', 'r') + cell('3', 'r') + cell('4', 'r') + cell(ot ? 'Pr.' : '', 'r'), 'h')}
