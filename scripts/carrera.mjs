@@ -63,22 +63,25 @@ async function rosterOf(game) {
 
 export async function updateCarrera(games, maxPerRun = 220) {
   const db = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : { p: {} };
-  const latest = new Map();
-  games.forEach((g) => { [g.h.name, g.a.name].forEach((n) => { if (!latest.has(n) || latest.get(n).i < g.i) latest.set(n, g); }); });
-  const seen = new Set(); let todo = [];
-  for (const g of [...new Map([...latest.values()].map((x) => [x.i, x])).values()]) {
-    try { (await rosterOf(g)).forEach((l) => { if (seen.has(l.id)) return; seen.add(l.id); todo.push(l); }); } catch (e) { console.warn('Plantilla', g.i, e.message); }
-    await sleep(300);
+  // Se recorren las actas de todos los partidos (una vez cada una) para localizar a todos los jugadores, no solo a los del último partido
+  db.scanned = db.scanned || [];
+  const seen = new Set(), todo = [];
+  const pend = games.filter((g) => !db.scanned.includes(g.i)).sort((a, b) => b.i - a.i).slice(0, 120);
+  for (const g of pend) {
+    try { (await rosterOf(g)).forEach((l) => { if (seen.has(l.id)) return; seen.add(l.id); todo.push(l); }); db.scanned.push(g.i); } catch (e) { console.warn('Plantilla', g.i, e.message); }
+    await sleep(250);
   }
   const key = (l) => { const [sur, giv = ''] = l.name.split(','); return l.teamName + '|' + normName(`${giv.trim().charAt(0)}. ${sur.trim()}`); };
-  todo = todo.filter((l) => !Object.values(db.p).some((x) => x.id === l.id));
-  console.log(`Trayectoria: ${todo.length} jugadores pendientes (máx. ${maxPerRun} por ejecución)`);
+  const have = new Set(Object.values(db.p).map((x) => x.id)), qs = new Set();
+  const todoF = [...(db.q || []), ...todo].filter((l) => !have.has(l.id) && !qs.has(l.id) && qs.add(l.id));
+  console.log(`Trayectoria: ${todoF.length} jugadores pendientes (máx. ${maxPerRun} por ejecución)`);
   let ok = 0;
-  for (const l of todo.slice(0, maxPerRun)) {
+  for (const l of todoF.slice(0, maxPerRun)) {
     try { const d = await fetchPlayer(l.team, l.id); if (d) { db.p[key(l)] = { id: l.id, n: l.name, ...d }; ok++; } } catch (e) { console.warn('Trayectoria', l.id, e.message); }
     await sleep(500);
   }
+  db.q = todoF.slice(maxPerRun).concat(todoF.slice(0, maxPerRun).filter((l) => !Object.values(db.p).some((x) => x.id === l.id)));
   db.updated = new Date().toISOString().slice(0, 10);
-  if (ok || !existsSync(FILE)) writeFileSync(FILE, JSON.stringify(db));
+  if (ok || pend.length || !existsSync(FILE)) writeFileSync(FILE, JSON.stringify(db));
   console.log(`carrera.json actualizado (+${ok}).`);
 }
