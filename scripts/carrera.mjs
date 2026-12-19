@@ -77,7 +77,7 @@ export async function updateCarrera(games, maxPerRun = 220) {
   console.log(`Trayectoria: ${todoF.length} jugadores pendientes (máx. ${maxPerRun} por ejecución)`);
   let ok = 0;
   for (const l of todoF.slice(0, maxPerRun)) {
-    try { const d = await fetchPlayer(l.team, l.id); if (d) { db.p[key(l)] = { id: l.id, n: l.name, ...d }; ok++; } } catch (e) { console.warn('Trayectoria', l.id, e.message); }
+    try { const d = await fetchPlayer(l.team, l.id); db.p[key(l)] = { id: l.id, n: l.name, ...(d || { c: [], s: [] }) }; ok++; } catch (e) { console.warn('Trayectoria', l.id, e.message); }
     await sleep(500);
   }
   db.q = todoF.slice(maxPerRun).concat(todoF.slice(0, maxPerRun).filter((l) => !Object.values(db.p).some((x) => x.id === l.id)));

@@ -228,11 +228,12 @@ function viewJp() { // plantilla de un equipo
 const tcase0 = (x) => x.toLowerCase().replace(/(^|[\s\-.'(])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
 function careerOf(p) {
   const db = C.carDb; if (!db) return null;
-  if (db[p.key]) return db[p.key];
+  const ok = (x) => (x && (x.c.length || x.s.length) ? x : null);
+  if (db[p.key]) return ok(db[p.key]);
   const m = /^(\S+)\s+(\S+)/.exec(p.key.split('|')[1] || ''), team = p.key.split('|')[0];
   if (!m) return null;
   const hit = Object.entries(db).find(([k]) => k.startsWith(team + '|' + m[1] + ' ' + m[2]));
-  return hit ? hit[1] : null;
+  return hit ? ok(hit[1]) : null;
 }
 function trayectoria(p) {
   const L = p.log.slice().sort((a, b) => a.j - b.j), n = L.length;
